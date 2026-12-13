@@ -99,12 +99,6 @@ const be$N$TooShort = new be$C$TooShort();
 class be$C$TooLong { constructor() { this.$ = "TooLong"; } }
 const be$N$TooLong = new be$C$TooLong();
 class be$C$SEither$l$r { constructor(be$a0, be$a1) { this.$ = "SEither"; this.l = be$a0; this.r = be$a1; } }
-class be$C$EQ { constructor() { this.$ = "EQ"; } }
-const be$N$EQ = new be$C$EQ();
-class be$C$LT { constructor() { this.$ = "LT"; } }
-const be$N$LT = new be$C$LT();
-class be$C$GT { constructor() { this.$ = "GT"; } }
-const be$N$GT = new be$C$GT();
 // bend-emit: fold the pending continuation frames of a looped def, innermost first.
 function be$unwind(be$s, be$r) {
   while (be$s.length > 0) be$r = be$s.pop()(be$r);
@@ -176,30 +170,23 @@ function f32_read(s) {
 }
 
 const f32_round = function f32_round(s) {
-  const d = Number(s);
-  const a = Math.abs(d);
-  const f = Math.fround(a);
-  const g = 2 * a - Math.min(f, 2 ** 128);
-  if (g === f || Math.fround(g) !== g || g === Infinity) {
+  const d = Number(s), a = Math.abs(d), f = Math.fround(a), g = 2 * a - Math.min(f, 340282366920938500000000000000000000000);
+  if (g === f || Math.fround(g) !== g || g === 1 / 0)
     return Math.sign(d) * f;
-  }
   let k = 0;
-  while (a * 2 ** k % 1 !== 0) {
+  while (a * 2 ** k % 1 !== 0)
     k += 1;
-  }
-  const [, i, r, e] = /(\d*)\.?(\d*)(?:e([+-]?\d+))?$/i.exec(s);
-  const n = Number(e ?? 0) - r.length;
-  const x = BigInt(i + r) * 2n ** BigInt(k) * 10n ** BigInt(Math.max(n, 0));
-  const y = BigInt(a * 2 ** k) * 10n ** BigInt(Math.max(-n, 0));
+  const [, i, r, e] = /(\d*)\.?(\d*)(?:e([+-]?\d+))?$/i.exec(s), n = Number(e ?? 0) - r.length, x = BigInt(i + r) * 2n ** BigInt(k) * 10n ** BigInt(Math.max(n, 0)), y = BigInt(a * 2 ** k) * 10n ** BigInt(Math.max(-n, 0));
   return Math.sign(d) * (x === y || x > y !== g > f ? f : g);
 };
 
 const char_new = function char_new(c) {
-  return c < 55296 || c >= 57344 && c <= 1114111 ? String.fromCodePoint(c) : String.fromCharCode(56320, c >>> 22, c >>> 11 & 2047, c & 2047);
+  return c < 55296 ? String.fromCharCode(c) : c >= 57344 && c <= 1114111 ? String.fromCodePoint(c) : String.fromCharCode(56320, c >>> 22, c >>> 11 & 2047, c & 2047);
 };
 
 function char_len(s, at = 0) {
-  return s[at] === "\uDC00" ? 4 : s.codePointAt(at) > 0xFFFF ? 2 : 1;
+  const c = s.codePointAt(at);
+  return c === 0xDC00 ? 4 : c > 0xFFFF ? 2 : 1;
 }
 
 function char_code(s) {
@@ -242,9 +229,9 @@ function array_node(a, b) {
   return a.concat(b);
 }
 
-function array_rmw(a, i, f) {
-  const old = a[i %= a.length];
-  a[i] = f(old);
+function array_swap(a, i, v) {
+  const old = a[i &= a.length - 1];
+  a[i] = v;
   return tup_new(a, old);
 }
 
@@ -317,10 +304,12 @@ function $valid_json(_value_0) {
     } else {
       const _head_0 = _t_0["head"];
       const _tail_0 = _t_0["tail"];
-      {
-        const be$t0 = ($valid_json(_head_0));
-        be$stk.push((be$r) => ($Bool_and(be$t0, (be$r))));
-        const be$a0 = new be$C$JArray$values(_tail_0); _value_0 = be$a0; continue;
+      if (!($valid_json(_head_0))) {
+        return be$unwind(be$stk, false);
+      } else {
+        {
+          const be$a0 = new be$C$JArray$values(_tail_0); _value_0 = be$a0; continue;
+        }
       }
     }
   } else {
@@ -331,10 +320,12 @@ function $valid_json(_value_0) {
       const _t_2 = _t_1["head"];
       const _val_0 = _t_2["value"];
       const _tail_1 = _t_1["tail"];
-      {
-        const be$t0 = ($valid_json(_val_0));
-        be$stk.push((be$r) => ($Bool_and(be$t0, (be$r))));
-        const be$a0 = new be$C$JObject$members(_tail_1); _value_0 = be$a0; continue;
+      if (!($valid_json(_val_0))) {
+        return be$unwind(be$stk, false);
+      } else {
+        {
+          const be$a0 = new be$C$JObject$members(_tail_1); _value_0 = be$a0; continue;
+        }
       }
     }
   }
@@ -356,7 +347,7 @@ function $lookup(_name_0, _r_0) {
     const _k_0 = _r_0["key"];
     const _v_0 = _r_0["val"];
     const _rest_0 = _r_0["rest"];
-    if (($String_eq(_k_0, _name_0))) {
+    if ((_k_0 === _name_0)) {
       return be$unwind(be$stk, _v_0);
     } else {
       {
@@ -401,10 +392,13 @@ function $in_names(_x_0, _names_0) {
   } else {
     const _n_0 = _names_0["head"];
     const _t_0 = _names_0["tail"];
-    const _x_1 = ($String_eq(_x_0, _n_0));
-    {
-      be$stk.push((be$r) => { const _x_2 = (be$r); return (_x_1 || _x_2); });
-      const be$a1 = _t_0; _names_0 = be$a1; continue;
+    const _x_1 = (_x_0 === _n_0);
+    if (_x_1) {
+      return be$unwind(be$stk, _x_1);
+    } else {
+      {
+        const be$a1 = _t_0; _names_0 = be$a1; continue;
+      }
     }
   }
   }
@@ -416,10 +410,12 @@ function $none_present(_s_0, _r_0) {
   if (_s_0.$ === "SVariant") {
     const _n_0 = _s_0["name"];
     const _rest_0 = _s_0["rest"];
-    {
-      const be$t0 = ($is_missing(($lookup(_n_0, _r_0))));
-      be$stk.push((be$r) => ($Bool_and(be$t0, (be$r))));
-      const be$a0 = _rest_0; _s_0 = be$a0; continue;
+    if (!($is_missing(($lookup(_n_0, _r_0))))) {
+      return be$unwind(be$stk, false);
+    } else {
+      {
+        const be$a0 = _rest_0; _s_0 = be$a0; continue;
+      }
     }
   } else {
     return be$unwind(be$stk, true);
@@ -456,10 +452,12 @@ function $no_extra(_ns_0, _r_0) {
   if (_r_0.$ === "RKey") {
     const _k_0 = _r_0["key"];
     const _o_0 = _r_0["rest"];
-    {
-      const be$t0 = ($in_names(_k_0, _ns_0));
-      be$stk.push((be$r) => ($Bool_and(be$t0, (be$r))));
-      const be$a1 = _o_0; _r_0 = be$a1; continue;
+    if (!($in_names(_k_0, _ns_0))) {
+      return be$unwind(be$stk, false);
+    } else {
+      {
+        const be$a1 = _o_0; _r_0 = be$a1; continue;
+      }
     }
   } else {
     return be$unwind(be$stk, true);
@@ -474,7 +472,7 @@ function $drop_key(_k_0, _r_0) {
     const _j_0 = _r_0["key"];
     const _v_0 = _r_0["val"];
     const _o_0 = _r_0["rest"];
-    if (($String_eq(_j_0, _k_0))) {
+    if ((_j_0 === _k_0)) {
       return be$unwind(be$stk, _o_0);
     } else {
       {
@@ -491,7 +489,7 @@ function $drop_key(_k_0, _r_0) {
 function $is_str(_n_0, _v_0) {
   if (_v_0.$ === "RStr") {
     const _x_0 = _v_0["s"];
-    return $String_eq(_x_0, _n_0);
+    return (_x_0 === _n_0);
   } else {
     return false;
   }
@@ -510,11 +508,19 @@ function $in_err(_b_0, _w_0) {
 }
 
 function $str_len_ok(_lo_0, _hi_0, _x_0) {
-  return $Bool_and(($Nat_is_le(_lo_0, [...str_out(_x_0)].length)), ($Nat_is_le([...str_out(_x_0)].length, _hi_0)));
+  if (!($Nat_is_le(_lo_0, [...str_out(_x_0)].length))) {
+    return false;
+  } else {
+    return ($Nat_is_le([...str_out(_x_0)].length, _hi_0));
+  }
 }
 
 function $num_ok(_lo_0, _hi_0, _n_0) {
-  return $Bool_and(($Nat_is_le(_lo_0, _n_0)), ($Nat_is_le(_n_0, _hi_0)));
+  if (!($Nat_is_le(_lo_0, _n_0))) {
+    return false;
+  } else {
+    return ($Nat_is_le(_n_0, _hi_0));
+  }
 }
 
 function $int_le(_a_0, _b_0) {
@@ -538,7 +544,11 @@ function $int_le(_a_0, _b_0) {
 }
 
 function $int_ok(_lo_0, _hi_0, _i_0) {
-  return $Bool_and(($int_le(_lo_0, _i_0)), ($int_le(_i_0, _hi_0)));
+  if (!($int_le(_lo_0, _i_0))) {
+    return false;
+  } else {
+    return ($int_le(_i_0, _hi_0));
+  }
 }
 
 function $int_raw(_i_0) {
@@ -619,11 +629,19 @@ function $raw_len(_r_0) {
 }
 
 function $count_ok(_lo_0, _hi_0, _r_0) {
-  return $Bool_and(($Nat_is_le(_lo_0, ($raw_len(_r_0)))), ($Nat_is_le(($raw_len(_r_0)), _hi_0)));
+  if (!($Nat_is_le(_lo_0, ($raw_len(_r_0))))) {
+    return false;
+  } else {
+    return ($Nat_is_le(($raw_len(_r_0)), _hi_0));
+  }
 }
 
 function $list_len_ok(_lo_0, _hi_0, _r_0) {
-  return $Bool_and(($raw_list(_r_0)), ($count_ok(_lo_0, _hi_0, _r_0)));
+  if (!($raw_list(_r_0))) {
+    return false;
+  } else {
+    return ($count_ok(_lo_0, _hi_0, _r_0));
+  }
 }
 
 function $has_key(_k_0, _r_0) {
@@ -632,10 +650,13 @@ function $has_key(_k_0, _r_0) {
   if (_r_0.$ === "RKey") {
     const _j_0 = _r_0["key"];
     const _o_0 = _r_0["rest"];
-    const _x_0 = ($String_eq(_k_0, _j_0));
-    {
-      be$stk.push((be$r) => { const _x_1 = (be$r); return (_x_0 || _x_1); });
-      const be$a1 = _o_0; _r_0 = be$a1; continue;
+    const _x_0 = (_k_0 === _j_0);
+    if (_x_0) {
+      return be$unwind(be$stk, _x_0);
+    } else {
+      {
+        const be$a1 = _o_0; _r_0 = be$a1; continue;
+      }
     }
   } else {
     return be$unwind(be$stk, false);
@@ -649,11 +670,13 @@ function $key_once_at(_r_0, _b_0, _name_0) {
   if (_r_0.$ === "RKey") {
     const _k_0 = _r_0["key"];
     const _o_0 = _r_0["rest"];
-    const _x_0 = ($String_eq(_k_0, _name_0));
-    {
-      const be$t0 = ($Bool_not(($Bool_and(_b_0, ($String_eq(_k_0, _name_0))))));
-      be$stk.push((be$r) => ($Bool_and(be$t0, (be$r))));
-      const be$a0 = _o_0; const be$a1 = (_b_0 || _x_0); _r_0 = be$a0; _b_0 = be$a1; continue;
+    const _x_0 = (_k_0 === _name_0);
+    if (!($Bool_not(($Bool_and(_b_0, (_k_0 === _name_0)))))) {
+      return be$unwind(be$stk, false);
+    } else {
+      {
+        const be$a0 = _o_0; const be$a1 = (_b_0 || _x_0); _r_0 = be$a0; _b_0 = be$a1; continue;
+      }
     }
   } else {
     return be$unwind(be$stk, true);
@@ -804,16 +827,22 @@ function $has_kind($0, $1) {
       } else if (_s_0.$ === "SOpt") {
         const _i_0 = _s_0["inner"];
         const _x_0 = ($kind_eq(be$N$KNull, _k_0));
-        {
-          be$stk.push((be$r) => { const _x_1 = (be$r); return (_x_0 || _x_1); });
-          const be$a0 = _i_0; const be$a1 = _k_0; $0 = be$a0; $1 = be$a1; continue;
+        if (_x_0) {
+          return be$unwind(be$stk, _x_0);
+        } else {
+          {
+            const be$a0 = _i_0; const be$a1 = _k_0; $0 = be$a0; $1 = be$a1; continue;
+          }
         }
       } else if (_s_0.$ === "SOptional") {
         const _i_1 = _s_0["inner"];
         const _x_2 = ($kind_eq(be$N$KAbsent, _k_0));
-        {
-          be$stk.push((be$r) => { const _x_3 = (be$r); return (_x_2 || _x_3); });
-          const be$a0 = _i_1; const be$a1 = _k_0; $0 = be$a0; $1 = be$a1; continue;
+        if (_x_2) {
+          return be$unwind(be$stk, _x_2);
+        } else {
+          {
+            const be$a0 = _i_1; const be$a1 = _k_0; $0 = be$a0; $1 = be$a1; continue;
+          }
         }
       } else if (_s_0.$ === "SStrLen") {
         const _s2_0 = _s_0["s"];
@@ -839,9 +868,12 @@ function $has_kind($0, $1) {
         const _l_0 = _s_0["l"];
         const _r_0 = _s_0["r"];
         const _x_4 = ($has_kind(_l_0, _k_0));
-        {
-          be$stk.push((be$r) => { const _x_5 = (be$r); return (_x_4 || _x_5); });
-          const be$a0 = _r_0; const be$a1 = _k_0; $0 = be$a0; $1 = be$a1; continue;
+        if (_x_4) {
+          return be$unwind(be$stk, _x_4);
+        } else {
+          {
+            const be$a0 = _r_0; const be$a1 = _k_0; $0 = be$a0; $1 = be$a1; continue;
+          }
         }
       }
     }
@@ -853,11 +885,47 @@ function $apart(_l_0, _r_0, _k_0) {
 }
 
 function $disjoint(_l_0, _r_0) {
-  return $Bool_and(($apart(_l_0, _r_0, be$N$KNum)), ($Bool_and(($apart(_l_0, _r_0, be$N$KStr)), ($Bool_and(($apart(_l_0, _r_0, be$N$KBool)), ($Bool_and(($apart(_l_0, _r_0, be$N$KList)), ($Bool_and(($apart(_l_0, _r_0, be$N$KObj)), ($Bool_and(($apart(_l_0, _r_0, be$N$KNull)), ($Bool_and(($apart(_l_0, _r_0, be$N$KAbsent)), ($Bool_and(($apart(_l_0, _r_0, be$N$KJson)), ($apart(_l_0, _r_0, be$N$KOther)))))))))))))))));
+  if (!($apart(_l_0, _r_0, be$N$KNum))) {
+    return false;
+  } else {
+    if (!($apart(_l_0, _r_0, be$N$KStr))) {
+      return false;
+    } else {
+      if (!($apart(_l_0, _r_0, be$N$KBool))) {
+        return false;
+      } else {
+        if (!($apart(_l_0, _r_0, be$N$KList))) {
+          return false;
+        } else {
+          if (!($apart(_l_0, _r_0, be$N$KObj))) {
+            return false;
+          } else {
+            if (!($apart(_l_0, _r_0, be$N$KNull))) {
+              return false;
+            } else {
+              if (!($apart(_l_0, _r_0, be$N$KAbsent))) {
+                return false;
+              } else {
+                if (!($apart(_l_0, _r_0, be$N$KJson))) {
+                  return false;
+                } else {
+                  return ($apart(_l_0, _r_0, be$N$KOther));
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
 }
 
 function $alt_ok(_s_0) {
-  return $Bool_and(($Bool_not(($has_kind(_s_0, be$N$KAbsent)))), ($Bool_not(($has_kind(_s_0, be$N$KJson)))));
+  if (!($Bool_not(($has_kind(_s_0, be$N$KAbsent))))) {
+    return false;
+  } else {
+    return ($Bool_not(($has_kind(_s_0, be$N$KJson))));
+  }
 }
 
 function $no_alt(_s_0) {
@@ -1201,7 +1269,7 @@ function $step_eq(_x_0, _y_0) {
     if (_y_0.$ === "AtField") {
       const _b_0 = _y_0["skip"];
       const _m_0 = _y_0["name"];
-      return $Bool_and(($Nat_is_eq(_a_0, _b_0)), ($String_eq(_n_0, _m_0)));
+      return $Bool_and(($Nat_is_eq(_a_0, _b_0)), (_n_0 === _m_0));
     } else {
       return false;
     }
@@ -1211,7 +1279,7 @@ function $step_eq(_x_0, _y_0) {
     if (_y_0.$ === "BoundAt") {
       const _j_1 = _y_0["i"];
       const _m_1 = _y_0["key"];
-      return $Bool_and(($Nat_is_eq(_i_1, _j_1)), ($String_eq(_k_0, _m_1)));
+      return $Bool_and(($Nat_is_eq(_i_1, _j_1)), (_k_0 === _m_1));
     } else {
       return false;
     }
@@ -1219,7 +1287,7 @@ function $step_eq(_x_0, _y_0) {
     const _k_1 = _x_0["key"];
     if (_y_0.$ === "AtKey") {
       const _m_2 = _y_0["key"];
-      return $String_eq(_k_1, _m_2);
+      return (_k_1 === _m_2);
     } else {
       return false;
     }
@@ -1241,10 +1309,12 @@ function $path_eq(_x_0, _y_0) {
     if (_y_0.$ === "Con") {
       const _b_0 = _y_0["head"];
       const _bt_0 = _y_0["tail"];
-      {
-        const be$t0 = ($step_eq(_a_0, _b_0));
-        be$stk.push((be$r) => ($Bool_and(be$t0, (be$r))));
-        const be$a0 = _at_0; const be$a1 = _bt_0; _x_0 = be$a0; _y_0 = be$a1; continue;
+      if (!($step_eq(_a_0, _b_0))) {
+        return be$unwind(be$stk, false);
+      } else {
+        {
+          const be$a0 = _at_0; const be$a1 = _bt_0; _x_0 = be$a0; _y_0 = be$a1; continue;
+        }
       }
     } else {
       return be$unwind(be$stk, false);
@@ -1384,7 +1454,7 @@ function $dup_defect(_s_0, _r_0, _p_0) {
           const _m_0 = _t_0["name"];
           const _t_2 = _p_0["tail"];
           if (_t_2.$ === "Nil") {
-            return be$unwind(be$stk, $guard(($Bool_and(($String_eq(_m_0, _n2_0)), ($Bool_not(($is_missing(($lookup(_n2_0, _r_0)))))))), new be$C$Some$value(be$N$TwoVariants)));
+            return be$unwind(be$stk, $guard(($Bool_and((_m_0 === _n2_0), ($Bool_not(($is_missing(($lookup(_n2_0, _r_0)))))))), new be$C$Some$value(be$N$TwoVariants)));
           } else {
             return be$unwind(be$stk, be$N$None);
           }
@@ -1392,10 +1462,12 @@ function $dup_defect(_s_0, _r_0, _p_0) {
           const _j_0 = (_t_1 - 1);
           const _m_1 = _t_0["name"];
           const _41_0 = _p_0["tail"];
-          {
-            const be$t0 = ($is_missing(($lookup(_n2_0, _r_0))));
-            be$stk.push((be$r) => ($guard(be$t0, (be$r))));
-            const be$a0 = _rr_0; const be$a2 = new be$C$Con$head$tail(new be$C$AtField$skip$name(_j_0, _m_1), _41_0); _s_0 = be$a0; _p_0 = be$a2; continue;
+          if (($is_missing(($lookup(_n2_0, _r_0))))) {
+            {
+              const be$a0 = _rr_0; const be$a2 = new be$C$Con$head$tail(new be$C$AtField$skip$name(_j_0, _m_1), _41_0); _s_0 = be$a0; _p_0 = be$a2; continue;
+            }
+          } else {
+            return be$unwind(be$stk, be$N$None);
           }
         }
       } else {
@@ -1445,7 +1517,7 @@ function $tag_defect(_k_0, _r_0, _p_0) {
         const _j_0 = _t_0["key"];
         const _t_1 = _p_0["tail"];
         if (_t_1.$ === "Nil") {
-          return $guard(($String_eq(_j_0, _k_0)), new be$C$Some$value(be$N$Missing));
+          return $guard((_j_0 === _k_0), new be$C$Some$value(be$N$Missing));
         } else {
           return be$N$None;
         }
@@ -1465,7 +1537,11 @@ function $tag_defect(_k_0, _r_0, _p_0) {
         const _i_0 = _t_2["key"];
         const _t_3 = _p_0["tail"];
         if (_t_3.$ === "Nil") {
-          return $guard(($String_eq(_i_0, _k_0)), new be$C$Some$value(($missing_or(($lookup(_k_0, new be$C$RKey$key$val$rest(_j_1, _v_0, _o_0))), be$N$NotOneOf))));
+          if ((_i_0 === _k_0)) {
+            return new be$C$Some$value(($missing_or(($lookup(_k_0, new be$C$RKey$key$val$rest(_j_1, _v_0, _o_0))), be$N$NotOneOf)));
+          } else {
+            return be$N$None;
+          }
         } else {
           return be$N$None;
         }
@@ -1496,7 +1572,7 @@ function $tag_key_defect(_b_0, _k_0, _p_0) {
           const _j_0 = _t_0["name"];
           const _t_2 = _p_0["tail"];
           if (_t_2.$ === "Nil") {
-            if (($String_eq(_j_0, _k_0))) {
+            if ((_j_0 === _k_0)) {
               return new be$C$Some$value(new be$C$RepeatedKey$key(_k_0));
             } else {
               return be$N$None;
@@ -2233,9 +2309,12 @@ function $nullable($0) {
         const _l_0 = _s_0["l"];
         const _r_0 = _s_0["r"];
         const _x_0 = ($nullable(_l_0));
-        {
-          be$stk.push((be$r) => { const _x_1 = (be$r); return (_x_0 || _x_1); });
-          const be$a0 = _r_0; $0 = be$a0; continue;
+        if (_x_0) {
+          return be$unwind(be$stk, _x_0);
+        } else {
+          {
+            const be$a0 = _r_0; $0 = be$a0; continue;
+          }
         }
       } else {
         return be$unwind(be$stk, false);
@@ -2253,20 +2332,30 @@ function $no_key($0, $1) {
       if (_s_0.$ === "SField") {
         const _n_0 = _s_0["name"];
         const _rest_0 = _s_0["rest"];
-        {
-          const be$t0 = ($Bool_not(($String_eq(_n_0, _k_0))));
-          const be$t1 = ($Bool_not(($String_eq(_k_0, _n_0))));
-          be$stk.push((be$r) => ($Bool_and(be$t0, ($Bool_and(be$t1, (be$r))))));
-          const be$a0 = _k_0; const be$a1 = _rest_0; $0 = be$a0; $1 = be$a1; continue;
+        if (!($Bool_not((_n_0 === _k_0)))) {
+          return be$unwind(be$stk, false);
+        } else {
+          if (!($Bool_not((_k_0 === _n_0)))) {
+            return be$unwind(be$stk, false);
+          } else {
+            {
+              const be$a0 = _k_0; const be$a1 = _rest_0; $0 = be$a0; $1 = be$a1; continue;
+            }
+          }
         }
       } else if (_s_0.$ === "SVariant") {
         const _n_1 = _s_0["name"];
         const _rest_1 = _s_0["rest"];
-        {
-          const be$t0 = ($Bool_not(($String_eq(_n_1, _k_0))));
-          const be$t1 = ($Bool_not(($String_eq(_k_0, _n_1))));
-          be$stk.push((be$r) => ($Bool_and(be$t0, ($Bool_and(be$t1, (be$r))))));
-          const be$a0 = _k_0; const be$a1 = _rest_1; $0 = be$a0; $1 = be$a1; continue;
+        if (!($Bool_not((_n_1 === _k_0)))) {
+          return be$unwind(be$stk, false);
+        } else {
+          if (!($Bool_not((_k_0 === _n_1)))) {
+            return be$unwind(be$stk, false);
+          } else {
+            {
+              const be$a0 = _k_0; const be$a1 = _rest_1; $0 = be$a0; $1 = be$a1; continue;
+            }
+          }
         }
       } else if (_s_0.$ === "SStrict") {
         const _s2_0 = _s_0["s"];
@@ -2301,21 +2390,31 @@ function $no_key($0, $1) {
       } else if (_s_0.$ === "SEither") {
         const _l_0 = _s_0["l"];
         const _r_0 = _s_0["r"];
-        {
-          const be$t0 = ($no_key(_k_0, _l_0));
-          be$stk.push((be$r) => ($Bool_and(be$t0, (be$r))));
-          const be$a0 = _k_0; const be$a1 = _r_0; $0 = be$a0; $1 = be$a1; continue;
+        if (!($no_key(_k_0, _l_0))) {
+          return be$unwind(be$stk, false);
+        } else {
+          {
+            const be$a0 = _k_0; const be$a1 = _r_0; $0 = be$a0; $1 = be$a1; continue;
+          }
         }
       } else if (_s_0.$ === "STagged") {
         const _k2_0 = _s_0["key"];
         const _cs2_0 = _s_0["s"];
         const _rest2_0 = _s_0["rest"];
-        {
-          const be$t0 = ($Bool_not(($String_eq(_k2_0, _k_0))));
-          const be$t1 = ($Bool_not(($String_eq(_k_0, _k2_0))));
-          const be$t2 = ($no_key(_k_0, _cs2_0));
-          be$stk.push((be$r) => ($Bool_and(be$t0, ($Bool_and(be$t1, ($Bool_and(be$t2, (be$r))))))));
-          const be$a0 = _k_0; const be$a1 = _rest2_0; $0 = be$a0; $1 = be$a1; continue;
+        if (!($Bool_not((_k2_0 === _k_0)))) {
+          return be$unwind(be$stk, false);
+        } else {
+          if (!($Bool_not((_k_0 === _k2_0)))) {
+            return be$unwind(be$stk, false);
+          } else {
+            if (!($no_key(_k_0, _cs2_0))) {
+              return be$unwind(be$stk, false);
+            } else {
+              {
+                const be$a0 = _k_0; const be$a1 = _rest2_0; $0 = be$a0; $1 = be$a1; continue;
+              }
+            }
+          }
         }
       } else {
         return be$unwind(be$stk, true);
@@ -2330,11 +2429,16 @@ function $fresh_f(_n_0, _s_0) {
   if (_s_0.$ === "SField") {
     const _m_0 = _s_0["name"];
     const _rest_0 = _s_0["rest"];
-    {
-      const be$t0 = ($Bool_not(($String_eq(_m_0, _n_0))));
-      const be$t1 = ($Bool_not(($String_eq(_n_0, _m_0))));
-      be$stk.push((be$r) => ($Bool_and(be$t0, ($Bool_and(be$t1, (be$r))))));
-      const be$a1 = _rest_0; _s_0 = be$a1; continue;
+    if (!($Bool_not((_m_0 === _n_0)))) {
+      return be$unwind(be$stk, false);
+    } else {
+      if (!($Bool_not((_n_0 === _m_0)))) {
+        return be$unwind(be$stk, false);
+      } else {
+        {
+          const be$a1 = _rest_0; _s_0 = be$a1; continue;
+        }
+      }
     }
   } else if (_s_0.$ === "SEnd") {
     return be$unwind(be$stk, true);
@@ -2350,11 +2454,16 @@ function $fresh_v(_n_0, _s_0) {
   if (_s_0.$ === "SVariant") {
     const _m_0 = _s_0["name"];
     const _rest_0 = _s_0["rest"];
-    {
-      const be$t0 = ($Bool_not(($String_eq(_m_0, _n_0))));
-      const be$t1 = ($Bool_not(($String_eq(_n_0, _m_0))));
-      be$stk.push((be$r) => ($Bool_and(be$t0, ($Bool_and(be$t1, (be$r))))));
-      const be$a1 = _rest_0; _s_0 = be$a1; continue;
+    if (!($Bool_not((_m_0 === _n_0)))) {
+      return be$unwind(be$stk, false);
+    } else {
+      if (!($Bool_not((_n_0 === _m_0)))) {
+        return be$unwind(be$stk, false);
+      } else {
+        {
+          const be$a1 = _rest_0; _s_0 = be$a1; continue;
+        }
+      }
     }
   } else if (_s_0.$ === "SVEnd") {
     return be$unwind(be$stk, true);
@@ -2394,15 +2503,20 @@ function $fresh_t(_k_0, _n_0, _s_0) {
     const _k2_0 = _s_0["key"];
     const _m_0 = _s_0["name"];
     const _rest_0 = _s_0["rest"];
-    {
-      const be$t0 = ($String_eq(_k2_0, _k_0));
-      const be$t1 = ($Bool_not(($String_eq(_m_0, _n_0))));
-      be$stk.push((be$r) => ($Bool_and(be$t0, ($Bool_and(be$t1, (be$r))))));
-      const be$a2 = _rest_0; _s_0 = be$a2; continue;
+    if (!(_k2_0 === _k_0)) {
+      return be$unwind(be$stk, false);
+    } else {
+      if (!($Bool_not((_m_0 === _n_0)))) {
+        return be$unwind(be$stk, false);
+      } else {
+        {
+          const be$a2 = _rest_0; _s_0 = be$a2; continue;
+        }
+      }
     }
   } else if (_s_0.$ === "STagEnd") {
     const _k2_1 = _s_0["key"];
-    return be$unwind(be$stk, $String_eq(_k2_1, _k_0));
+    return be$unwind(be$stk, (_k2_1 === _k_0));
   } else {
     return be$unwind(be$stk, false);
   }
@@ -2414,110 +2528,170 @@ function $wf(_s_0) {
   for (;;) {
   if (_s_0.$ === "SOpt") {
     const _i_0 = _s_0["inner"];
-    {
-      const be$t0 = ($Bool_not(($nullable(_i_0))));
-      be$stk.push((be$r) => ($Bool_and(be$t0, (be$r))));
-      const be$a0 = _i_0; _s_0 = be$a0; continue;
+    if (!($Bool_not(($nullable(_i_0))))) {
+      return be$unwind(be$stk, false);
+    } else {
+      {
+        const be$a0 = _i_0; _s_0 = be$a0; continue;
+      }
     }
   } else if (_s_0.$ === "SOptional") {
     const _i_1 = _s_0["inner"];
-    {
-      const be$t0 = ($Bool_not(($opt_at(_i_1))));
-      be$stk.push((be$r) => ($Bool_and(be$t0, (be$r))));
-      const be$a0 = _i_1; _s_0 = be$a0; continue;
+    if (!($Bool_not(($opt_at(_i_1))))) {
+      return be$unwind(be$stk, false);
+    } else {
+      {
+        const be$a0 = _i_1; _s_0 = be$a0; continue;
+      }
     }
   } else if (_s_0.$ === "SList") {
     const _e_0 = _s_0["elem"];
-    {
-      const be$t0 = ($Bool_not(($opt_at(_e_0))));
-      be$stk.push((be$r) => ($Bool_and(be$t0, (be$r))));
-      const be$a0 = _e_0; _s_0 = be$a0; continue;
+    if (!($Bool_not(($opt_at(_e_0))))) {
+      return be$unwind(be$stk, false);
+    } else {
+      {
+        const be$a0 = _e_0; _s_0 = be$a0; continue;
+      }
     }
   } else if (_s_0.$ === "SListLen") {
     const _s2_0 = _s_0["s"];
-    {
-      const be$t0 = ($Bool_not(($opt_at(_s2_0))));
-      be$stk.push((be$r) => ($Bool_and(be$t0, (be$r))));
-      const be$a0 = _s2_0; _s_0 = be$a0; continue;
+    if (!($Bool_not(($opt_at(_s2_0))))) {
+      return be$unwind(be$stk, false);
+    } else {
+      {
+        const be$a0 = _s2_0; _s_0 = be$a0; continue;
+      }
     }
   } else if (_s_0.$ === "SStrLen") {
     const _s2_1 = _s_0["s"];
-    {
-      const be$t0 = ($Bool_not(($opt_at(_s2_1))));
-      be$stk.push((be$r) => ($Bool_and(be$t0, (be$r))));
-      const be$a0 = _s2_1; _s_0 = be$a0; continue;
+    if (!($Bool_not(($opt_at(_s2_1))))) {
+      return be$unwind(be$stk, false);
+    } else {
+      {
+        const be$a0 = _s2_1; _s_0 = be$a0; continue;
+      }
     }
   } else if (_s_0.$ === "SField") {
     const _n_0 = _s_0["name"];
     const _fs_0 = _s_0["s"];
     const _rest_0 = _s_0["rest"];
-    {
-      const be$t0 = ($wf(_fs_0));
-      const be$t1 = ($fresh_f(_n_0, _rest_0));
-      be$stk.push((be$r) => ($Bool_and(be$t0, ($Bool_and(be$t1, (be$r))))));
-      const be$a0 = _rest_0; _s_0 = be$a0; continue;
+    if (!($wf(_fs_0))) {
+      return be$unwind(be$stk, false);
+    } else {
+      if (!($fresh_f(_n_0, _rest_0))) {
+        return be$unwind(be$stk, false);
+      } else {
+        {
+          const be$a0 = _rest_0; _s_0 = be$a0; continue;
+        }
+      }
     }
   } else if (_s_0.$ === "SRule") {
     const _s2_2 = _s_0["s"];
-    {
-      const be$t0 = ($Bool_not(($opt_at(_s2_2))));
-      be$stk.push((be$r) => ($Bool_and(be$t0, (be$r))));
-      const be$a0 = _s2_2; _s_0 = be$a0; continue;
+    if (!($Bool_not(($opt_at(_s2_2))))) {
+      return be$unwind(be$stk, false);
+    } else {
+      {
+        const be$a0 = _s2_2; _s_0 = be$a0; continue;
+      }
     }
   } else if (_s_0.$ === "SStrict") {
     const _s2_3 = _s_0["s"];
-    {
-      const be$t0 = ($is_keyed(_s2_3));
-      const be$t1 = ($Bool_not(($opt_at(_s2_3))));
-      be$stk.push((be$r) => ($Bool_and(be$t0, ($Bool_and(be$t1, (be$r))))));
-      const be$a0 = _s2_3; _s_0 = be$a0; continue;
+    if (!($is_keyed(_s2_3))) {
+      return be$unwind(be$stk, false);
+    } else {
+      if (!($Bool_not(($opt_at(_s2_3))))) {
+        return be$unwind(be$stk, false);
+      } else {
+        {
+          const be$a0 = _s2_3; _s_0 = be$a0; continue;
+        }
+      }
     }
   } else if (_s_0.$ === "STagged") {
     const _k_0 = _s_0["key"];
     const _n_1 = _s_0["name"];
     const _cs_0 = _s_0["s"];
     const _rest_1 = _s_0["rest"];
-    {
-      const be$t0 = ($Bool_not(($opt_at(_cs_0))));
-      const be$t1 = ($wf(_cs_0));
-      const be$t2 = ($no_key(_k_0, _cs_0));
-      const be$t3 = ($fresh_t(_k_0, _n_1, _rest_1));
-      be$stk.push((be$r) => ($Bool_and(be$t0, ($Bool_and(be$t1, ($Bool_and(be$t2, ($Bool_and(be$t3, (be$r))))))))));
-      const be$a0 = _rest_1; _s_0 = be$a0; continue;
+    if (!($Bool_not(($opt_at(_cs_0))))) {
+      return be$unwind(be$stk, false);
+    } else {
+      if (!($wf(_cs_0))) {
+        return be$unwind(be$stk, false);
+      } else {
+        if (!($no_key(_k_0, _cs_0))) {
+          return be$unwind(be$stk, false);
+        } else {
+          if (!($fresh_t(_k_0, _n_1, _rest_1))) {
+            return be$unwind(be$stk, false);
+          } else {
+            {
+              const be$a0 = _rest_1; _s_0 = be$a0; continue;
+            }
+          }
+        }
+      }
     }
   } else if (_s_0.$ === "SVariant") {
     const _n_2 = _s_0["name"];
     const _vs_0 = _s_0["s"];
     const _rest_2 = _s_0["rest"];
-    {
-      const be$t0 = ($Bool_not(($opt_at(_vs_0))));
-      const be$t1 = ($wf(_vs_0));
-      const be$t2 = ($fresh_v(_n_2, _rest_2));
-      be$stk.push((be$r) => ($Bool_and(be$t0, ($Bool_and(be$t1, ($Bool_and(be$t2, (be$r))))))));
-      const be$a0 = _rest_2; _s_0 = be$a0; continue;
+    if (!($Bool_not(($opt_at(_vs_0))))) {
+      return be$unwind(be$stk, false);
+    } else {
+      if (!($wf(_vs_0))) {
+        return be$unwind(be$stk, false);
+      } else {
+        if (!($fresh_v(_n_2, _rest_2))) {
+          return be$unwind(be$stk, false);
+        } else {
+          {
+            const be$a0 = _rest_2; _s_0 = be$a0; continue;
+          }
+        }
+      }
     }
   } else if (_s_0.$ === "STuple") {
     const _ts_0 = _s_0["s"];
     const _rest_3 = _s_0["rest"];
-    {
-      const be$t0 = ($Bool_not(($opt_at(_ts_0))));
-      const be$t1 = ($wf(_ts_0));
-      const be$t2 = ($Bool_not(($opt_at(_rest_3))));
-      be$stk.push((be$r) => ($Bool_and(be$t0, ($Bool_and(be$t1, ($Bool_and(be$t2, (be$r))))))));
-      const be$a0 = _rest_3; _s_0 = be$a0; continue;
+    if (!($Bool_not(($opt_at(_ts_0))))) {
+      return be$unwind(be$stk, false);
+    } else {
+      if (!($wf(_ts_0))) {
+        return be$unwind(be$stk, false);
+      } else {
+        if (!($Bool_not(($opt_at(_rest_3))))) {
+          return be$unwind(be$stk, false);
+        } else {
+          {
+            const be$a0 = _rest_3; _s_0 = be$a0; continue;
+          }
+        }
+      }
     }
   } else if (_s_0.$ === "SJson") {
     return be$unwind(be$stk, true);
   } else if (_s_0.$ === "SEither") {
     const _l_0 = _s_0["l"];
     const _r_0 = _s_0["r"];
-    {
-      const be$t0 = ($alt_ok(_l_0));
-      const be$t1 = ($alt_ok(_r_0));
-      const be$t2 = ($disjoint(_l_0, _r_0));
-      const be$t3 = ($wf(_l_0));
-      be$stk.push((be$r) => ($Bool_and(be$t0, ($Bool_and(be$t1, ($Bool_and(be$t2, ($Bool_and(be$t3, (be$r))))))))));
-      const be$a0 = _r_0; _s_0 = be$a0; continue;
+    if (!($alt_ok(_l_0))) {
+      return be$unwind(be$stk, false);
+    } else {
+      if (!($alt_ok(_r_0))) {
+        return be$unwind(be$stk, false);
+      } else {
+        if (!($disjoint(_l_0, _r_0))) {
+          return be$unwind(be$stk, false);
+        } else {
+          if (!($wf(_l_0))) {
+            return be$unwind(be$stk, false);
+          } else {
+            {
+              const be$a0 = _r_0; _s_0 = be$a0; continue;
+            }
+          }
+        }
+      }
     }
   } else {
     return be$unwind(be$stk, true);
@@ -2548,10 +2722,12 @@ function $names_ok($0, $1) {
         } else {
           const _h_0 = _x_0["head"];
           const _t_0 = _x_0["tail"];
-          {
-            const be$t0 = ($names_ok(_e_0, _h_0));
-            be$stk.push((be$r) => ($Bool_and(be$t0, (be$r))));
-            const be$a0 = new be$C$SList$elem(_e_0); const be$a1 = _t_0; $0 = be$a0; $1 = be$a1; continue;
+          if (!($names_ok(_e_0, _h_0))) {
+            return be$unwind(be$stk, false);
+          } else {
+            {
+              const be$a0 = new be$C$SList$elem(_e_0); const be$a1 = _t_0; $0 = be$a0; $1 = be$a1; continue;
+            }
           }
         }
       } else if (_s_0.$ === "SField") {
@@ -2559,10 +2735,12 @@ function $names_ok($0, $1) {
         const _rest_0 = _s_0["rest"];
         const _a_0 = _x_0["a"];
         const _b_0 = _x_0["b"];
-        {
-          const be$t0 = ($names_ok(_fs_0, _a_0));
-          be$stk.push((be$r) => ($Bool_and(be$t0, (be$r))));
-          const be$a0 = _rest_0; const be$a1 = _b_0; $0 = be$a0; $1 = be$a1; continue;
+        if (!($names_ok(_fs_0, _a_0))) {
+          return be$unwind(be$stk, false);
+        } else {
+          {
+            const be$a0 = _rest_0; const be$a1 = _b_0; $0 = be$a0; $1 = be$a1; continue;
+          }
         }
       } else if (_s_0.$ === "SRule") {
         const _s2_0 = _s_0["s"];
@@ -2630,10 +2808,12 @@ function $names_ok($0, $1) {
         const _rest_3 = _s_0["rest"];
         const _a_3 = _x_0["a"];
         const _b_3 = _x_0["b"];
-        {
-          const be$t0 = ($names_ok(_ts_0, _a_3));
-          be$stk.push((be$r) => ($Bool_and(be$t0, (be$r))));
-          const be$a0 = _rest_3; const be$a1 = _b_3; $0 = be$a0; $1 = be$a1; continue;
+        if (!($names_ok(_ts_0, _a_3))) {
+          return be$unwind(be$stk, false);
+        } else {
+          {
+            const be$a0 = _rest_3; const be$a1 = _b_3; $0 = be$a0; $1 = be$a1; continue;
+          }
         }
       } else if (_s_0.$ === "SJson") {
         return be$unwind(be$stk, true);
@@ -2816,10 +2996,6 @@ function $Bool_and(_a_0, _b_0) {
   } else {
     return _b_0;
   }
-}
-
-function $String_eq(_a_0, _b_0) {
-  return $Cmp_is_eq(($String_order(_a_0, _b_0)));
 }
 
 function $Nat_is_le(_a_0, _b_0) {
@@ -3361,18 +3537,6 @@ function $Empty_absurd(_e_0) {
   throw "bend: runtime fail-stop";
 }
 
-function $Cmp_is_eq(_c_0) {
-  if (_c_0.$ === "EQ") {
-    return true;
-  } else {
-    return false;
-  }
-}
-
-function $String_order(_a_0, _b_0) {
-  return $String_order_go(_a_0, _b_0, be$N$EQ);
-}
-
 function $Cmp_is_le(_c_0) {
   if (_c_0.$ === "GT") {
     return false;
@@ -3381,23 +3545,16 @@ function $Cmp_is_le(_c_0) {
   }
 }
 
-function $Maybe_is_none(_m_0) {
-  return $Bool_not(($Maybe_is_some(_m_0)));
+function $Cmp_is_eq(_c_0) {
+  if (_c_0.$ === "EQ") {
+    return true;
+  } else {
+    return false;
+  }
 }
 
-function $String_order_go(_a_0, _b_0, _c_0) {
-  // bend-emit: Base's String.order.go, natively: by Char code, then length.
-  if (_c_0.$ !== "EQ" || _a_0 === _b_0) return _c_0;
-  for (let be$i = 0, be$j = 0;;) {
-    if (be$i >= _a_0.length) return be$j >= _b_0.length ? be$N$EQ : be$N$LT;
-    if (be$j >= _b_0.length) return be$N$GT;
-    let be$x = _a_0.charCodeAt(be$i), be$y = _b_0.charCodeAt(be$j), be$m = 1, be$n = 1;
-    if (be$x >= 0xD800 && be$x < 0xE000) { be$m = char_len(_a_0, be$i); be$x = char_code(_a_0.slice(be$i, be$i + be$m)); }
-    if (be$y >= 0xD800 && be$y < 0xE000) { be$n = char_len(_b_0, be$j); be$y = char_code(_b_0.slice(be$j, be$j + be$n)); }
-    if (be$x !== be$y) return be$x < be$y ? be$N$LT : be$N$GT;
-    be$i += be$m;
-    be$j += be$n;
-  }
+function $Maybe_is_none(_m_0) {
+  return $Bool_not(($Maybe_is_some(_m_0)));
 }
 
 function $Maybe_is_some(_m_0) {

@@ -9,8 +9,8 @@
 #   3. the tools' fixtures build into modules, and the tests pass: the codec,
 #      the two tools built on fixtures, and the check at run time
 #   4. the hosts typecheck: this package's src/, and the tools' fixture host
-#   5. the Base facts this core's proofs import are proved, and one of them is
-#      made false to show that check can fail
+#   5. the Base facts this core's proofs rest on are proved locally in
+#      core/PROOF.bend with no unsafe code (checked in step 1)
 #
 # Usage: sh test.sh
 #
@@ -84,7 +84,7 @@ echo "== 2. the module =="
 # compiler bump that changes the module is a visible change, not a surprise.
 TMP=$(mktemp -d)
 trap 'rm -rf "$TMP"' EXIT
-bunx bend-emit core/core.bend "$TMP" > /dev/null
+${BEND_EMIT:-bunx bend-emit} core/core.bend "$TMP" > /dev/null
 if ! cmp -s dist-core/core.mjs "$TMP/core.mjs" || ! cmp -s dist-core/core.d.mts "$TMP/core.d.mts"; then
   echo "FAIL: dist-core/ is not what bend $BEND_VERSION builds here"
   diff -u dist-core/core.mjs "$TMP/core.mjs" | head -40
@@ -123,14 +123,9 @@ bun src/gen-cli.ts src/gen.schemas.ts "$GEN/schemas.bend"
 tools/bend-check "$GEN/schemas.bend"
 
 echo "== 5. the facts this core rests on =="
-# They come from the hub: PROOF.bend imports bend-mathlib@0.7.4.0 by name, and
-# step 1 checks the imported lemmas too. bendlib's own gate holds their
-# negative controls.
-#
-# The hub pins bend-mathlib to the one bend it checks on, so the version in
-# PROOF.bend is not free to move: 0.7.4.0 checks under this package's bend
-# (2.0.40), while 0.7.2.0 (the 2.0.37 line) fails to check under it. Raise it only with the bend in BEND_VERSION.
-echo "  bend-mathlib@0.7.4.0, from the hub"
+# Proved locally in core/PROOF.bend (under "tools: base facts (Nat and String)") and
+# checked with no unsafe code in step 1.
+echo "  proved locally in core/PROOF.bend (8 Nat/String lemmas)"
 
 echo "== 6. what the package ships =="
 # Two things a consumer hits and this repo's own tests cannot see.

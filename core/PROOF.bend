@@ -1,8 +1,6 @@
 import Base
 import ./LAWS.bend as Laws
 import ./core.bend as C
-import bend-mathlib@0.7.4.0/string.bend as MS
-import bend-mathlib@0.7.4.0/nat.bend as MN
 
 # The proofs of bend-schema's laws. The gate is `bend core/PROOF.bend` (through
 # tools/bend-check). Each law's proof sits under its own
@@ -23,6 +21,194 @@ def Tag(b: Bool) -> Type:
 def to_empty(e: {False{} == True{} : Bool}) -> Empty:
   %e : Tag(_)
   Unit{}
+
+# ---- tools: base facts (Nat and String) ----
+#
+# Proved locally over Base so PROOF.bend checks against Bend 2.0.41 without an
+# external mathlib pin.
+
+def nat_add_zero(x: Nat) -> {Nat.add(x, 0n) == x : Nat}:
+  match x:
+    case 0n:
+      {==}
+    case 1n+p:
+      %nat_add_zero(p) : {1n+Nat.add(p, 0n) == 1n+_ : Nat}
+      {==}
+
+def nat_add_succ(n: Nat, -m: Nat) -> {Nat.add(n, 1n+m) == 1n+Nat.add(n, m) : Nat}:
+  match n:
+    case 0n:
+      {==}
+    case 1n+p:
+      %nat_add_succ(p, m) : {1n+Nat.add(p, 1n+m) == 1n+_ : Nat}
+      {==}
+
+def nat_is_eq_refl(n: Nat) -> {Nat.is_eq(n, n) == True{} : Bool}:
+  match n:
+    case 0n:
+      {==}
+    case 1n+p:
+      nat_is_eq_refl(p)
+
+def nat_is_eq_refl_sym(n: Nat) -> {True{} == Nat.is_eq(n, n) : Bool}:
+  Equal.sym(Bool, Nat.is_eq(n, n), True{}, nat_is_eq_refl(n))
+
+def nat_le_refl(a: Nat) -> {Nat.is_le(a, a) == True{} : Bool}:
+  match a:
+    case 0n:
+      {==}
+    case 1n+p:
+      nat_le_refl(p)
+
+def nat_le_succ(n: Nat) -> {Nat.is_le(n, 1n+n) == True{} : Bool}:
+  match n:
+    case 0n:
+      {==}
+    case 1n+p:
+      nat_le_succ(p)
+
+def nat_le_trans(
+  a: Nat, b: Nat, c: Nat,
+  ab: {Nat.is_le(a, b) == True{} : Bool},
+  bc: {Nat.is_le(b, c) == True{} : Bool}
+) -> {Nat.is_le(a, c) == True{} : Bool}:
+  match a b c:
+    case 0n _ 0n:
+      {==}
+    case 0n _ 1n+r:
+      {==}
+    case 1n+p 0n _:
+      Empty.absurd({Nat.is_le(1n+p, c) == True{} : Bool}, to_empty(ab))
+    case 1n+p 1n+q 0n:
+      Empty.absurd({Nat.is_le(1n+p, 0n) == True{} : Bool}, to_empty(bc))
+    case 1n+p 1n+q 1n+r:
+      nat_le_trans(p, q, r, ab, bc)
+
+def cmp_tag(c: Cmp) -> Type:
+  match c:
+    case EQ{}:
+      Empty
+    case _:
+      Unit
+
+def lt_ne_eq(e: {LT{} == EQ{} : Cmp}) -> Empty:
+  %e : cmp_tag(_)
+  Unit{}
+
+def gt_ne_eq(e: {GT{} == EQ{} : Cmp}) -> Empty:
+  %e : cmp_tag(_)
+  Unit{}
+
+def cmp_eq_of_true(c: Cmp, h: {Cmp.is_eq(c) == True{} : Bool}) -> {c == EQ{} : Cmp}:
+  match c:
+    case LT{}:
+      Empty.absurd({LT{} == EQ{} : Cmp}, to_empty(h))
+    case EQ{}:
+      {==}
+    case GT{}:
+      Empty.absurd({GT{} == EQ{} : Cmp}, to_empty(h))
+
+def bool_cmp_refl(b: Bool) -> {Bool.cmp(b, b) == EQ{} : Cmp}:
+  match b:
+    case False{}:
+      {==}
+    case True{}:
+      {==}
+
+def bool_cmp_eq(a: Bool, b: Bool, h: {Bool.cmp(a, b) == EQ{} : Cmp}) -> {a == b : Bool}:
+  match a b:
+    case False{} False{}:
+      {==}
+    case False{} True{}:
+      Empty.absurd({False{} == True{} : Bool}, lt_ne_eq(h))
+    case True{} False{}:
+      Empty.absurd({True{} == False{} : Bool}, gt_ne_eq(h))
+    case True{} True{}:
+      {==}
+
+def word_cmp_refl(n: Nat, w: Word(n)) -> {EQ{} == Word.cmp(n, w, w) : Cmp}:
+  match n w:
+    case 0n WNil{}:
+      {==}
+    case 1n+p WCon{b, t}:
+      %word_cmp_refl(p, t) : {EQ{} == Word.cmp.fin(b, b, _) : Cmp}
+      Equal.sym(Cmp, Bool.cmp(b, b), EQ{}, bool_cmp_refl(b))
+
+def word_cmp_step(
+  p: Nat, ab: Bool, at: Word(p), bb: Bool, bt: Word(p),
+  c: Cmp, e: {Word.cmp.fin(ab, bb, c) == EQ{} : Cmp},
+  hc: {Word.cmp(p, at, bt) == c : Cmp},
+  ih: {Word.cmp(p, at, bt) == EQ{} : Cmp} -> {at == bt : Word(p)}
+) -> {WCon{ab, at} == WCon{bb, bt} : Word(1n+p)}:
+  match c:
+    case LT{}:
+      Empty.absurd({WCon{ab, at} == WCon{bb, bt} : Word(1n+p)}, lt_ne_eq(e))
+    case GT{}:
+      Empty.absurd({WCon{ab, at} == WCon{bb, bt} : Word(1n+p)}, gt_ne_eq(e))
+    case EQ{}:
+      %bool_cmp_eq(ab, bb, e) : {WCon{ab, at} == WCon{_, bt} : Word(1n+p)}
+      %ih(hc) : {WCon{ab, at} == WCon{ab, _} : Word(1n+p)}
+      {==}
+
+def word_cmp_eq(n: Nat, a: Word(n), b: Word(n), h: {Word.cmp(n, a, b) == EQ{} : Cmp}) -> {a == b : Word(n)}:
+  match n a b:
+    case 0n WNil{} WNil{}:
+      {==}
+    case 1n+p WCon{ab, +at} WCon{bb, +bt}:
+      +q = p
+      word_cmp_step(q, ab, at, bb, bt, Word.cmp(q, at, bt), h, {==}, ht => word_cmp_eq(q, at, bt, ht))
+
+def char_eq_refl_sym(c: Char) -> {True{} == Char.is_eq(c, c) : Bool}:
+  match c:
+    case Chr{U32{w}}:
+      %word_cmp_refl(32n, w) : {True{} == Cmp.is_eq(_) : Bool}
+      {==}
+
+def u32_eq_of_true(x: U32, y: U32, h: {U32.is_eq(x, y) == True{} : Bool}) -> {x == y : U32}:
+  match x y:
+    case U32{+wx} U32{+wy}:
+      %word_cmp_eq(32n, wx, wy, cmp_eq_of_true(Word.cmp(32n, wx, wy), h)) : {U32{wx} == U32{_} : U32}
+      {==}
+
+def char_eq_of_true(a: Char, b: Char, h: {Char.is_eq(a, b) == True{} : Bool}) -> {a == b : Char}:
+  match a b:
+    case Chr{x} Chr{y}:
+      %u32_eq_of_true(x, y, h) : {Chr{x} == Chr{_} : Char}
+      {==}
+
+def str_eq_refl_sym(s: String) -> {True{} == String.eq(s, s) : Bool}:
+  match s:
+    case SNil{}:
+      {==}
+    case SCon{h, t}:
+      %char_eq_refl_sym(h) : {True{} == String.eq.go(t, t, _) : Bool}
+      str_eq_refl_sym(t)
+
+def str_eq_step(
+  h1: Char, t1: String, h2: Char, t2: String,
+  same: Bool, e: {String.eq.go(t1, t2, same) == True{} : Bool},
+  hs: {Char.is_eq(h1, h2) == same : Bool},
+  ih: {String.eq(t1, t2) == True{} : Bool} -> {t1 == t2 : String}
+) -> {SCon{h1, t1} == SCon{h2, t2} : String}:
+  match same:
+    case False{}:
+      Empty.absurd({SCon{h1, t1} == SCon{h2, t2} : String}, to_empty(e))
+    case True{}:
+      %char_eq_of_true(h1, h2, hs) : {SCon{h1, t1} == SCon{_, t2} : String}
+      %ih(e) : {SCon{h1, t1} == SCon{h1, _} : String}
+      {==}
+
+def str_eq_of_eq_true(a: String, b: String, h: {String.eq(a, b) == True{} : Bool}) -> {a == b : String}:
+  match a b:
+    case SNil{} SNil{}:
+      {==}
+    case SNil{} SCon{h2, t2}:
+      Empty.absurd({SNil{} == SCon{h2, t2} : String}, to_empty(h))
+    case SCon{h1, t1} SNil{}:
+      Empty.absurd({SCon{h1, t1} == SNil{} : String}, to_empty(h))
+    case SCon{+h1, +t1} SCon{+h2, +t2}:
+      str_eq_step(h1, t1, h2, t2, Char.is_eq(h1, h2), h, {==}, ht => str_eq_of_eq_true(t1, t2, ht))
+
 
 def none_first(m: Maybe<&2, C.Err>, n: Maybe<&2, C.Err>) -> {Bool.and(Maybe.is_none(&2, C.Err, m), Maybe.is_none(&2, C.Err, n)) == Maybe.is_none(&2, C.Err, C.first(m, n)) : Bool}:
   match m:
@@ -888,10 +1074,10 @@ def Laws.check_exact(rule, s, r, prev):
 # verdict, whose path is this path).
 
 def nat_eq_refl_r(a: Nat) -> {Nat.is_eq(a, a) == True{} : Bool}:
-  Equal.sym(Bool, True{}, Nat.is_eq(a, a), MN.is_eq_refl_sym(a))
+  Equal.sym(Bool, True{}, Nat.is_eq(a, a), nat_is_eq_refl_sym(a))
 
 def string_eq_refl_r(s: String) -> {String.eq(s, s) == True{} : Bool}:
-  Equal.sym(Bool, True{}, String.eq(s, s), MS.eq_refl_sym(s))
+  Equal.sym(Bool, True{}, String.eq(s, s), str_eq_refl_sym(s))
 
 def and_true2(x: Bool, +y: Bool, hx: {x == True{} : Bool}, hy: {y == True{} : Bool}) -> {Bool.and(x, y) == True{} : Bool}:
   match x:
@@ -963,7 +1149,7 @@ def tag_acc_in(kc: Bool, +m1: Maybe<&2, C.Err>, +d1: Maybe<&2, C.Why>, +k: Strin
       i1(h)
     case False{}:
       %same_path(C.AtField{0n, k} <> Nil{}, C.RepeatedKey{k}, path, why, h) : {C.first_why(C.tag_key_defect(True{}, k, _), d1) == Some{why} : Maybe<&2, C.Why>}
-      %MS.eq_refl_sym(k) : {C.first_why(C.pick_why(_, Some{C.RepeatedKey{k}}, None{}), d1) == Some{why} : Maybe<&2, C.Why>}
+      %str_eq_refl_sym(k) : {C.first_why(C.pick_why(_, Some{C.RepeatedKey{k}}, None{}), d1) == Some{why} : Maybe<&2, C.Why>}
       same_why_m(C.AtField{0n, k} <> Nil{}, C.RepeatedKey{k}, path, why, h)
 
 # The pick behind check's tag key test, as defect replays it: with the key read
@@ -1044,7 +1230,7 @@ def extra_acc_step(b: Bool, +ns: List<&2, String>, +k: String, +v: C.Raw, +o: C.
     case False{}:
       %same_path(C.AtKey{k} <> Nil{}, C.UnknownKey{}, p, w, h) : {C.extra_defect(ns, C.RKey{k, v, o}, _) == Some{w} : Maybe<&2, C.Why>}
       %same_why(C.AtKey{k} <> Nil{}, C.UnknownKey{}, p, w, h) : {C.extra_defect(ns, C.RKey{k, v, o}, C.AtKey{k} <> Nil{}) == Some{_} : Maybe<&2, C.Why>}
-      %MS.eq_refl_sym(k) : {C.guard(Bool.and(Bool.or(_, C.has_key(k, o)), Bool.not(C.in_names(k, ns))), Some{C.UnknownKey{}}) == Some{C.UnknownKey{}} : Maybe<&2, C.Why>}
+      %str_eq_refl_sym(k) : {C.guard(Bool.and(Bool.or(_, C.has_key(k, o)), Bool.not(C.in_names(k, ns))), Some{C.UnknownKey{}}) == Some{C.UnknownKey{}} : Maybe<&2, C.Why>}
       %eb : {C.guard(Bool.not(_), Some{C.UnknownKey{}}) == Some{C.UnknownKey{}} : Maybe<&2, C.Why>}
       {==}
 
@@ -1290,7 +1476,7 @@ def field_step_end(~rule: Nat -> C.Raw -> Maybe<&2, C.Err>, m1: Maybe<&2, C.Err>
     case Some{C.Err{+p1, +w1}}:
       %same_path(C.AtField{0n, name} <> p1, w1, path, why, h) : {C.defect(~rule, C.SField{name, fs, rest}, C.REnd{}, prev, _) == Some{why} : Maybe<&2, C.Why>}
       %same_why(C.AtField{0n, name} <> p1, w1, path, why, h) : {C.defect(~rule, C.SField{name, fs, rest}, C.REnd{}, prev, C.AtField{0n, name} <> p1) == Some{_} : Maybe<&2, C.Why>}
-      %MS.eq_refl_sym(name) : {C.guard(_, C.defect(~rule, fs, C.RMissing{}, None{}, p1)) == Some{w1} : Maybe<&2, C.Why>}
+      %str_eq_refl_sym(name) : {C.guard(_, C.defect(~rule, fs, C.RMissing{}, None{}, p1)) == Some{w1} : Maybe<&2, C.Why>}
       ih1(p1, w1, {==})
     case None{}:
       field_tail_end(~rule, m2, name, fs, rest, prev, path, why, h, ex1, ih2)
@@ -1330,7 +1516,7 @@ def field_step_key(~rule: Nat -> C.Raw -> Maybe<&2, C.Err>, m1: Maybe<&2, C.Err>
           %same_path(C.AtField{0n, name} <> p1, w1, path, why, h) : {C.defect(~rule, C.SField{name, fs, rest}, C.RKey{k, v, o}, prev, _) == Some{why} : Maybe<&2, C.Why>}
           %same_why(C.AtField{0n, name} <> p1, w1, path, why, h) : {C.defect(~rule, C.SField{name, fs, rest}, C.RKey{k, v, o}, prev, C.AtField{0n, name} <> p1) == Some{_} : Maybe<&2, C.Why>}
           %kc : {C.pick_why(Bool.not(_), C.at_end(C.RepeatedKey{name}, p1), C.guard(String.eq(name, name), C.defect(~rule, fs, C.lookup(name, C.RKey{k, v, o}), None{}, p1))) == Some{w1} : Maybe<&2, C.Why>}
-          %MS.eq_refl_sym(name) : {C.guard(_, C.defect(~rule, fs, C.lookup(name, C.RKey{k, v, o}), None{}, p1)) == Some{w1} : Maybe<&2, C.Why>}
+          %str_eq_refl_sym(name) : {C.guard(_, C.defect(~rule, fs, C.lookup(name, C.RKey{k, v, o}), None{}, p1)) == Some{w1} : Maybe<&2, C.Why>}
           ih1(p1, w1, {==})
         case False{}:
           %same_path(C.AtField{0n, name} <> Nil{}, C.RepeatedKey{name}, path, why, h) : {C.defect(~rule, C.SField{name, fs, rest}, C.RKey{k, v, o}, prev, _) == Some{why} : Maybe<&2, C.Why>}
@@ -1540,7 +1726,7 @@ def dup_step(b: Bool, +n: String, +vs: C.Schema, +rr: C.Schema, +r: C.Raw, eb: {
     case False{}:
       %same_path(C.AtField{0n, n} <> Nil{}, C.TwoVariants{}, p, w, h) : {C.dup_defect(C.SVariant{n, vs, rr}, r, _) == Some{w} : Maybe<&2, C.Why>}
       %same_why(C.AtField{0n, n} <> Nil{}, C.TwoVariants{}, p, w, h) : {C.dup_defect(C.SVariant{n, vs, rr}, r, C.AtField{0n, n} <> Nil{}) == Some{_} : Maybe<&2, C.Why>}
-      %MS.eq_refl_sym(n) : {C.guard(Bool.and(_, Bool.not(C.is_missing(C.lookup(n, r)))), Some{C.TwoVariants{}}) == Some{C.TwoVariants{}} : Maybe<&2, C.Why>}
+      %str_eq_refl_sym(n) : {C.guard(Bool.and(_, Bool.not(C.is_missing(C.lookup(n, r)))), Some{C.TwoVariants{}}) == Some{C.TwoVariants{}} : Maybe<&2, C.Why>}
       %eb : {C.guard(Bool.and(True{}, Bool.not(_)), Some{C.TwoVariants{}}) == Some{C.TwoVariants{}} : Maybe<&2, C.Why>}
       {==}
 
@@ -1645,7 +1831,7 @@ def var_present(~rule: Nat -> C.Raw -> Maybe<&2, C.Err>, m1: Maybe<&2, C.Err>, +
           %same_why(C.AtField{0n, vn} <> p1, w1, path, why, h) : {C.defect(~rule, C.SVariant{vn, vv, vr}, C.RKey{k, v, o}, prev, C.AtField{0n, vn} <> p1) == Some{_} : Maybe<&2, C.Why>}
           %eb : {C.pick_why(_, C.defect(~rule, vr, C.RKey{k, v, o}, None{}, C.AtField{0n, vn} <> p1), C.pick_why(Bool.not(C.key_once(vn, C.RKey{k, v, o})), C.at_end(C.RepeatedKey{vn}, p1), C.guard(String.eq(vn, vn), C.defect(~rule, vv, C.lookup(vn, C.RKey{k, v, o}), None{}, p1)))) == Some{w1} : Maybe<&2, C.Why>}
           %kc : {C.pick_why(Bool.not(_), C.at_end(C.RepeatedKey{vn}, p1), C.guard(String.eq(vn, vn), C.defect(~rule, vv, C.lookup(vn, C.RKey{k, v, o}), None{}, p1))) == Some{w1} : Maybe<&2, C.Why>}
-          %MS.eq_refl_sym(vn) : {C.guard(_, C.defect(~rule, vv, C.lookup(vn, C.RKey{k, v, o}), None{}, p1)) == Some{w1} : Maybe<&2, C.Why>}
+          %str_eq_refl_sym(vn) : {C.guard(_, C.defect(~rule, vv, C.lookup(vn, C.RKey{k, v, o}), None{}, p1)) == Some{w1} : Maybe<&2, C.Why>}
           ih2(p1, w1, {==})
         case False{}:
           var_key_repeat(~rule, vn, vv, vr, k, v, o, prev, path, why, eb, kc, h)
@@ -2069,12 +2255,12 @@ def acc(~rule: Nat -> C.Raw -> Maybe<&2, C.Err>, s: C.Schema, r: C.Raw, +prev: M
     case C.STagEnd{+k} C.REnd{}:
       %same_path(C.AtKey{k} <> Nil{}, C.Missing{}, path, why, h) : {C.defect(~rule, C.STagEnd{k}, C.REnd{}, prev, _) == Some{why} : Maybe<&2, C.Why>}
       %same_why(C.AtKey{k} <> Nil{}, C.Missing{}, path, why, h) : {C.defect(~rule, C.STagEnd{k}, C.REnd{}, prev, C.AtKey{k} <> Nil{}) == Some{_} : Maybe<&2, C.Why>}
-      %MS.eq_refl_sym(k) : {C.guard(_, Some{C.Missing{}}) == Some{C.Missing{}} : Maybe<&2, C.Why>}
+      %str_eq_refl_sym(k) : {C.guard(_, Some{C.Missing{}}) == Some{C.Missing{}} : Maybe<&2, C.Why>}
       {==}
     case C.STagEnd{+k} C.RKey{+j, +v, +o}:
       %same_path(C.AtKey{k} <> Nil{}, C.missing_or(C.lookup(k, C.RKey{j, v, o}), C.NotOneOf{}), path, why, h) : {C.defect(~rule, C.STagEnd{k}, C.RKey{j, v, o}, prev, _) == Some{why} : Maybe<&2, C.Why>}
       %same_why(C.AtKey{k} <> Nil{}, C.missing_or(C.lookup(k, C.RKey{j, v, o}), C.NotOneOf{}), path, why, h) : {C.defect(~rule, C.STagEnd{k}, C.RKey{j, v, o}, prev, C.AtKey{k} <> Nil{}) == Some{_} : Maybe<&2, C.Why>}
-      %MS.eq_refl_sym(k) : {C.guard(_, Some{C.missing_or(C.lookup(k, C.RKey{j, v, o}), C.NotOneOf{})}) == Some{C.missing_or(C.lookup(k, C.RKey{j, v, o}), C.NotOneOf{})} : Maybe<&2, C.Why>}
+      %str_eq_refl_sym(k) : {C.guard(_, Some{C.missing_or(C.lookup(k, C.RKey{j, v, o}), C.NotOneOf{})}) == Some{C.missing_or(C.lookup(k, C.RKey{j, v, o}), C.NotOneOf{})} : Maybe<&2, C.Why>}
       {==}
     case C.STagEnd{+k} C.RJson{+value}:
       %same_path(Nil{}, C.NotObject{}, path, why, h) : {C.defect(~rule, C.STagEnd{k}, C.RJson{value}, prev, _) == Some{why} : Maybe<&2, C.Why>}
@@ -2700,7 +2886,7 @@ def Laws.too_large_reported(rule, s, prev):
 # ---- every listed name is accepted ----
 #
 # in_names looks for n through pre, then finds it: String.eq(n, n) is True
-# (MS.eq_refl_sym), and an or with True is True whatever came first.
+# (str_eq_refl_sym), and an or with True is True whatever came first.
 
 def or_true_r(x: Bool) -> {True{} == Bool.or(x, True{}) : Bool}:
   match x:
@@ -2712,7 +2898,7 @@ def or_true_r(x: Bool) -> {True{} == Bool.or(x, True{}) : Bool}:
 def names_has(pre: List<&2, String>, +n: String, +post: List<&2, String>) -> {C.in_names(n, List.append(&2, String, pre, n <> post)) == True{} : Bool}:
   match pre:
     case Nil{}:
-      %MS.eq_refl_sym(n) : {Bool.or(_, C.in_names(n, post)) == True{} : Bool}
+      %str_eq_refl_sym(n) : {Bool.or(_, C.in_names(n, post)) == True{} : Bool}
       {==}
     case +m <> +t:
       %Equal.sym(Bool, C.in_names(n, List.append(&2, String, t, n <> post)), True{}, names_has(t, n, post)) : {Bool.or(String.eq(n, m), _) == True{} : Bool}
@@ -3127,7 +3313,7 @@ def not_true(b: Bool, h: {Bool.not(b) == True{} : Bool}) -> {False{} == b : Bool
 
 # Reading a key from the object that starts with it.
 def lk_self(+n: String, +v: C.Raw, +o: C.Raw) -> {v == C.lookup(n, C.RKey{n, v, o}) : C.Raw}:
-  %MS.eq_refl_sym(n) : {v == C.pick_raw(_, v, C.lookup(n, o)) : C.Raw}
+  %str_eq_refl_sym(n) : {v == C.pick_raw(_, v, C.lookup(n, o)) : C.Raw}
   {==}
 
 # Reading past a key of another name.
@@ -3288,12 +3474,12 @@ def not_nullish(s: C.Schema, x: C.Meaning(s), +hn: {False{} == C.nullable(s) : B
 # takes it out again, and no later case of a well-formed chain claims it.
 
 def tag_self(+k: String, +n: String, e: C.Raw) -> {True{} == C.is_tag(k, n, C.RKey{k, C.RStr{n}, e}) : Bool}:
-  %MS.eq_refl_sym(k) : {True{} == C.is_str(n, C.pick_raw(_, C.RStr{n}, C.lookup(k, e))) : Bool}
-  %MS.eq_refl_sym(n) : {True{} == _ : Bool}
+  %str_eq_refl_sym(k) : {True{} == C.is_str(n, C.pick_raw(_, C.RStr{n}, C.lookup(k, e))) : Bool}
+  %str_eq_refl_sym(n) : {True{} == _ : Bool}
   {==}
 
 def drop_self(+k: String, +v: C.Raw, +e: C.Raw) -> {e == C.drop_key(k, C.RKey{k, v, e}) : C.Raw}:
-  %MS.eq_refl_sym(k) : {e == C.pick_raw(_, e, C.RKey{k, v, C.drop_key(k, e)}) : C.Raw}
+  %str_eq_refl_sym(k) : {e == C.pick_raw(_, e, C.RKey{k, v, C.drop_key(k, e)}) : C.Raw}
   {==}
 
 def tag_other(+k: String, +n: String, s: C.Schema, x: C.Meaning(s), +hf: {C.fresh_t(k, n, s) == True{} : Bool}) -> {False{} == C.is_tag(k, n, C.enc(s, x)) : Bool}:
@@ -6401,7 +6587,7 @@ def ec(s: C.Schema, x: C.Meaning(s), +hw: {C.wf(s) == True{} : Bool}, +hn: {C.na
       and_true2(C.conforms(~C.no_rule, e, C.enc(e, h), None{}), C.conforms(~C.no_rule, C.SList{e}, C.enc(C.SList{e}, t), None{}), ec(e, h, and_r(Bool.not(C.opt_at(e)), C.wf(e), hw), and_l(C.names_ok(e, h), C.names_ok(C.SList{e}, t), hn), and_l(C.bounds_ok(e, h), C.bounds_ok(C.SList{e}, t), hb)), ec(C.SList{e}, t, hw, and_r(C.names_ok(e, h), C.names_ok(C.SList{e}, t), hn), and_r(C.bounds_ok(e, h), C.bounds_ok(C.SList{e}, t), hb)))
     case C.SField{+n, +fs, +rest} C.Both{+a, +b}:
       %lk_self(n, C.enc(fs, a), C.enc(rest, b)) : {Bool.and(C.key_once_at(C.enc(rest, b), String.eq(n, n), n), Bool.and(C.conforms(~C.no_rule, fs, _, None{}), C.conforms(~C.no_rule, rest, C.RKey{n, C.enc(fs, a), C.enc(rest, b)}, None{}))) == True{} : Bool}
-      %MS.eq_refl_sym(n) : {Bool.and(C.key_once_at(C.enc(rest, b), _, n), Bool.and(C.conforms(~C.no_rule, fs, C.enc(fs, a), None{}), C.conforms(~C.no_rule, rest, C.RKey{n, C.enc(fs, a), C.enc(rest, b)}, None{}))) == True{} : Bool}
+      %str_eq_refl_sym(n) : {Bool.and(C.key_once_at(C.enc(rest, b), _, n), Bool.and(C.conforms(~C.no_rule, fs, C.enc(fs, a), None{}), C.conforms(~C.no_rule, rest, C.RKey{n, C.enc(fs, a), C.enc(rest, b)}, None{}))) == True{} : Bool}
       %key_once_enc(n, rest, b, and_l(C.fresh_f(n, rest), C.wf(rest), and_r(C.wf(fs), Bool.and(C.fresh_f(n, rest), C.wf(rest)), hw))) : {Bool.and(_, Bool.and(C.conforms(~C.no_rule, fs, C.enc(fs, a), None{}), C.conforms(~C.no_rule, rest, C.RKey{n, C.enc(fs, a), C.enc(rest, b)}, None{}))) == True{} : Bool}
       %skip_c(~C.no_rule, n, rest, C.enc(fs, a), C.enc(rest, b), and_l(C.fresh_f(n, rest), C.wf(rest), and_r(C.wf(fs), Bool.and(C.fresh_f(n, rest), C.wf(rest)), hw)), obj_f(n, rest, b, and_l(C.fresh_f(n, rest), C.wf(rest), and_r(C.wf(fs), Bool.and(C.fresh_f(n, rest), C.wf(rest)), hw)))) : {Bool.and(C.conforms(~C.no_rule, fs, C.enc(fs, a), None{}), _) == True{} : Bool}
       and_true2(C.conforms(~C.no_rule, fs, C.enc(fs, a), None{}), C.conforms(~C.no_rule, rest, C.enc(rest, b), None{}), ec(fs, a, and_l(C.wf(fs), Bool.and(C.fresh_f(n, rest), C.wf(rest)), hw), and_l(C.names_ok(fs, a), C.names_ok(rest, b), hn), and_l(C.bounds_ok(fs, a), C.bounds_ok(rest, b), hb)), ec(rest, b, and_r(C.fresh_f(n, rest), C.wf(rest), and_r(C.wf(fs), Bool.and(C.fresh_f(n, rest), C.wf(rest)), hw)), and_r(C.names_ok(fs, a), C.names_ok(rest, b), hn), and_r(C.bounds_ok(fs, a), C.bounds_ok(rest, b), hb)))
@@ -6614,7 +6800,7 @@ def Laws.drop_first(k, v, o):
 def drop_step(b: Bool, +i: String, +k: String, +j: String, +v: C.Raw, +o: C.Raw, eb: {b == String.eq(i, k) : Bool}, +h: {False{} == String.eq(k, j) : Bool}, ih: {C.lookup(j, C.drop_key(k, o)) == C.lookup(j, o) : C.Raw}) -> {C.lookup(j, C.pick_raw(b, o, C.RKey{i, v, C.drop_key(k, o)})) == C.lookup(j, C.RKey{i, v, o}) : C.Raw}:
   match b:
     case True{}:
-      %Equal.sym(String, i, k, MS.eq_of_eq_true(i, k, Equal.sym(Bool, True{}, String.eq(i, k), eb))) : {C.lookup(j, o) == C.pick_raw(String.eq(_, j), v, C.lookup(j, o)) : C.Raw}
+      %Equal.sym(String, i, k, str_eq_of_eq_true(i, k, Equal.sym(Bool, True{}, String.eq(i, k), eb))) : {C.lookup(j, o) == C.pick_raw(String.eq(_, j), v, C.lookup(j, o)) : C.Raw}
       %h : {C.lookup(j, o) == C.pick_raw(_, v, C.lookup(j, o)) : C.Raw}
       {==}
     case False{}:
@@ -6914,23 +7100,23 @@ def Laws.json_enc_preserves(v):
 def int_le_refl(a: C.Int) -> {C.int_le(a, a) == True{} : Bool}:
   match a:
     case C.IPos{m}:
-      MN.le_refl(m)
+      nat_le_refl(m)
     case C.INeg{m}:
-      MN.le_refl(m)
+      nat_le_refl(m)
 
 def int_le_succ(a: C.Int) -> {C.int_le(a, Laws.int_succ(a)) == True{} : Bool}:
   match a:
     case C.IPos{m}:
-      MN.le_succ(m)
+      nat_le_succ(m)
     case C.INeg{0n}:
       {==}
     case C.INeg{1n+n}:
-      MN.le_succ(n)
+      nat_le_succ(n)
 
 def int_le_trans(a: C.Int, b: C.Int, c: C.Int, h1: {C.int_le(a, b) == True{} : Bool}, h2: {C.int_le(b, c) == True{} : Bool}) -> {C.int_le(a, c) == True{} : Bool}:
   match a b c:
     case C.IPos{m} C.IPos{n} C.IPos{p}:
-      MN.le_trans(m, n, p, h1, h2)
+      nat_le_trans(m, n, p, h1, h2)
     case C.IPos{m} C.IPos{n} C.INeg{p}:
       Empty.absurd({C.int_le(C.IPos{m}, C.INeg{p}) == True{} : Bool}, to_empty(h2))
     case C.IPos{m} C.INeg{n} _:
@@ -6942,7 +7128,7 @@ def int_le_trans(a: C.Int, b: C.Int, c: C.Int, h1: {C.int_le(a, b) == True{} : B
     case C.INeg{m} C.INeg{n} C.IPos{p}:
       {==}
     case C.INeg{m} C.INeg{n} C.INeg{p}:
-      MN.le_trans(p, n, m, h2, h1)
+      nat_le_trans(p, n, m, h2, h1)
 
 def Laws.int_le_complete(k, a):
   match k:
@@ -6963,7 +7149,7 @@ def Wit(m: Nat, n: Nat) -> Type:
 
 def wit_eq(+k: Nat, +p: Nat, +q: Nat, e: {Nat.add(k, p) == q : Nat}) -> {Nat.add(k, 1n+p) == 1n+q : Nat}:
   %e : {Nat.add(k, 1n+p) == 1n+_ : Nat}
-  MN.add_succ(k, p)
+  nat_add_succ(k, p)
 
 def wit_step(+p: Nat, +q: Nat, w: Wit(p, q)) -> Wit(1n+p, 1n+q):
   match w:
@@ -6973,7 +7159,7 @@ def wit_step(+p: Nat, +q: Nat, w: Wit(p, q)) -> Wit(1n+p, 1n+q):
 def le_wit(+m: Nat, +n: Nat, h: {Nat.is_le(m, n) == True{} : Bool}) -> Wit(m, n):
   match m n:
     case 0n _:
-      (n, MN.add_zero(n))
+      (n, nat_add_zero(n))
     case 1n+p 0n:
       Empty.absurd(Wit(1n+p, 0n), to_empty(h))
     case 1n+p 1n+q:
@@ -6985,7 +7171,7 @@ def pos_walk(+k: Nat, +m: Nat) -> {Laws.int_add(k, C.IPos{m}) == C.IPos{Nat.add(
     case 0n:
       {==}
     case 1n+j:
-      %MN.add_succ(j, m) : {Laws.int_add(j, C.IPos{1n+m}) == C.IPos{_} : C.Int}
+      %nat_add_succ(j, m) : {Laws.int_add(j, C.IPos{1n+m}) == C.IPos{_} : C.Int}
       pos_walk(j, 1n+m)
 
 # k steps up from a negative number whose offset is k more than n land on n.
@@ -7033,7 +7219,7 @@ def reach_neg(+m: Nat, +n: Nat, w: Wit(n, m)) -> Laws.Reaches(C.INeg{m}, C.INeg{
 def reach_cross_eq(+m: Nat, +n: Nat) -> {Laws.int_add(Nat.add(1n+m, n), C.INeg{m}) == C.IPos{n} : C.Int}:
   %add_add(1n+m, n, C.INeg{m}) : {_ == C.IPos{n} : C.Int}
   %neg_zero(m) : {Laws.int_add(n, _) == C.IPos{n} : C.Int}
-  %MN.add_zero(n) : {Laws.int_add(n, C.IPos{0n}) == C.IPos{_} : C.Int}
+  %nat_add_zero(n) : {Laws.int_add(n, C.IPos{0n}) == C.IPos{_} : C.Int}
   pos_walk(n, 0n)
 
 def Laws.int_le_sound(a, b, h):

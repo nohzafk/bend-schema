@@ -5,6 +5,12 @@ export type BendMaybe<T> = { $: "None" } | { $: "Some"; value: T };
 export type BendResult<E, A> = { $: "Fail"; error: E } | { $: "Done"; value: A };
 export type BendEither<A, B> = { $: "Inl"; value: A } | { $: "Inr"; value: B };
 export type BendUnit = { $: "Unit" };
+export type BendPair<A, B> = { $: "Tuple"; fst: A; snd: B };
+export type BendCmp = { $: "LT" } | { $: "EQ" } | { $: "GT" };
+export type BendArray<T> = T[];
+export type BendWord = { $: "WNil" } | { $: "WCon"; head: boolean; tail: BendWord };
+declare const be$handle: unique symbol;
+export type BendHandle<K extends string, A extends unknown[] = []> = { readonly [be$handle]: [K, ...A] };
 
 export type NumberBits = { $: "NumberBits"; "hi": number; "lo": number };
 export type Json = { $: "JNull" } | { $: "JBool"; "value": boolean } | { $: "JNumber"; "value": NumberBits } | { $: "JString"; "value": string } | { $: "JArray"; "values": BendList<Json> } | { $: "JObject"; "members": BendList<JMember> };
